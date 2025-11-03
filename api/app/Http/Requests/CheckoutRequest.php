@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\PaymentMethod;
+use App\Services\DataSanitizer;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CheckoutRequest extends FormRequest
@@ -12,11 +13,21 @@ class CheckoutRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        // Sanitizar dados antes da validação
+        $this->merge([
+            'produtos' => $this->input('produtos') ? DataSanitizer::sanitizeProducts($this->input('produtos')) : null,
+            'metodo_pagamento' => $this->input('metodo_pagamento') ? strtoupper(trim($this->input('metodo_pagamento'))) : null,
+            'parcelas' => $this->input('parcelas') ? DataSanitizer::sanitizeInteger($this->input('parcelas')) : null,
+        ]);
+    }
+
     public function rules(): array
     {
         return [
             'produtos' => 'required|array|min:1',
-            'produtos.*.nome' => 'required|string',
+            'produtos.*.nome' => 'required|string|max:255',
             'produtos.*.valor' => 'required|numeric|min:0',
             'produtos.*.quantidade' => 'required|integer|min:1',
             'metodo_pagamento' => ['required', 'string', 'in:' . implode(',', PaymentMethod::values())],

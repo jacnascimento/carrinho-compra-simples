@@ -139,9 +139,101 @@ O projeto segue os princípios SOLID com uma arquitetura em camadas:
 
 ## 🔌 API Endpoints
 
-### POST /api/checkout/calculate
+### Autenticação
 
-Calcula o valor total do checkout aplicando descontos e juros conforme o método de pagamento.
+#### POST /api/auth/register
+
+Registra um novo usuário.
+
+**Body:**
+```json
+{
+  "name": "João Silva",
+  "email": "joao@example.com",
+  "password": "senha123",
+  "password_confirmation": "senha123"
+}
+```
+
+**Response (201):**
+```json
+{
+  "message": "Usuário registrado com sucesso.",
+  "user": {
+    "id": 1,
+    "name": "João Silva",
+    "email": "joao@example.com"
+  },
+  "token": "1|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+}
+```
+
+#### POST /api/auth/login
+
+Realiza login e retorna token de autenticação.
+
+**Body:**
+```json
+{
+  "email": "joao@example.com",
+  "password": "senha123"
+}
+```
+
+**Response (200):**
+```json
+{
+  "message": "Login realizado com sucesso.",
+  "user": {
+    "id": 1,
+    "name": "João Silva",
+    "email": "joao@example.com"
+  },
+  "token": "1|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+}
+```
+
+#### POST /api/auth/logout
+
+Realiza logout do usuário autenticado (requer autenticação).
+
+**Headers:**
+```
+Authorization: Bearer {token}
+```
+
+**Response (200):**
+```json
+{
+  "message": "Logout realizado com sucesso."
+}
+```
+
+#### GET /api/auth/me
+
+Retorna informações do usuário autenticado (requer autenticação).
+
+**Headers:**
+```
+Authorization: Bearer {token}
+```
+
+**Response (200):**
+```json
+{
+  "user": {
+    "id": 1,
+    "name": "João Silva",
+    "email": "joao@example.com"
+  }
+}
+```
+
+### Checkout
+
+#### POST /api/checkout/calculate
+
+Calcula o valor total do checkout aplicando descontos e juros conforme o método de pagamento. **Requer autenticação.**
 
 **URL**: `/api/checkout/calculate`
 
@@ -151,6 +243,7 @@ Calcula o valor total do checkout aplicando descontos e juros conforme o método
 ```
 Content-Type: application/json
 Accept: application/json
+Authorization: Bearer {token}
 ```
 
 **Body**:
@@ -198,6 +291,162 @@ Accept: application/json
 - `produtos.*.quantidade`: inteiro obrigatório, mínimo 1
 - `metodo_pagamento`: string obrigatória, valores: `PIX` ou `CARTAO_CREDITO`
 - `parcelas`: inteiro obrigatório, mínimo 1, máximo 12
+
+## 🛡️ Rate Limiting
+
+A API implementa rate limiting para proteger contra abuso e garantir estabilidade:
+
+### Limites Configurados
+
+#### Endpoints de Autenticação (`/api/auth/*`)
+- **Limite:** 5 requisições por minuto por IP
+- **Aplicado em:** `/auth/register`, `/auth/login`
+- **Motivo:** Prevenção de ataques de força bruta e criação excessiva de contas
+
+#### Endpoints Protegidos (Autenticados)
+- **Limite:** 60 requisições por minuto por usuário
+- **Aplicado em:** Todas as rotas com `auth:sanctum`
+- **Identificação:** Baseado no ID do usuário autenticado (fallback para IP se não autenticado)
+
+### Respostas de Rate Limit
+
+Quando o limite é excedido, a API retorna:
+
+**Status:** `429 Too Many Requests`
+
+**Headers:**
+```
+X-RateLimit-Limit: 5
+X-RateLimit-Remaining: 0
+Retry-After: 60
+```
+
+**Body:**
+```json
+{
+  "message": "Too Many Attempts."
+}
+```
+
+### Como Funciona
+
+O rate limiting é baseado em:
+- **IP do cliente** para endpoints públicos (autenticação)
+- **ID do usuário** para endpoints protegidos (melhor granularidade)
+- Período de **1 minuto** para reset dos contadores
+
+Os limites podem ser ajustados em `bootstrap/app.php` na seção `withRateLimiting()`.
+
+## 🔒 Sanitização de Dados
+
+A API implementa sanitização automática de dados para prevenir ataques e garantir integridade:
+
+### Sanitizações Aplicadas
+
+#### Strings (Nomes, Textos)
+- **Remoção de tags HTML/XML** (prevenção XSS)
+- **Conversão de caracteres especiais** para entidades HTML
+- **Remoção de caracteres de controle** e não imprimíveis
+- **Normalização de espaços** (múltiplos espaços → espaço único)
+- **Trim** (remoção de espaços no início e fim)
+- **Limitação de tamanho** conforme regras de validação
+
+#### Emails
+- **Trim** de espaços
+- **Conversão para lowercase** (normalização)
+
+#### Valores Numéricos
+- **Limpeza de formatação** (remoção de espaços, caracteres não numéricos)
+- **Conversão de vírgula para ponto** (suporte a formato brasileiro)
+- **Garantia de valores não negativos** quando aplicável
+
+#### Arrays de Produtos
+- Sanitização individual de cada campo do produto
+- Validação de estrutura antes do processamento
+
+### Quando a Sanitização Ocorre
+
+A sanitização acontece automaticamente no método `prepareForValidation()` dos FormRequests, **antes** da validação ser executada. Isso garante que:
+
+1. Dados maliciosos são limpos antes de entrar no sistema
+2. Validação trabalha com dados já sanitizados
+3. Services e Controllers recebem dados limpos
+
+### Campos Não Sanitizados
+
+- **Senhas**: Mantidas intactas para preservar caracteres especiais válidos
+- **Tokens**: Não são alterados durante o processamento
+
+### Implementação
+
+A sanitização é feita através da classe `App\Services\DataSanitizer` com métodos estáticos especializados para cada tipo de dado.
+
+## 🌐 CORS (Cross-Origin Resource Sharing)
+
+A API implementa validação de origem CORS para garantir segurança em requisições cross-origin.
+
+### Configuração
+
+As origens permitidas são configuradas através da variável de ambiente `CORS_ALLOWED_ORIGINS`:
+
+```env
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,https://seu-dominio.com
+```
+
+**Formato:** Lista de URLs separadas por vírgula (sem espaços)
+
+### Comportamento
+
+#### Requisições com Origin Header
+- **Validação:** A origem é verificada contra a lista de permitidas
+- **Bloqueio:** Requisições de origens não permitidas retornam `403 Forbidden`
+- **Permissão:** Apenas origens configuradas podem acessar a API
+
+#### Requisições sem Origin Header
+- **Permitidas:** Requisições sem Origin header são permitidas (mesmo domínio, proxy, ferramentas de teste)
+- **Caso de uso:** Proxy do Vite, requisições server-side, Postman, curl
+
+### Ambientes
+
+#### Desenvolvimento (`local`, `development`)
+- Se `CORS_ALLOWED_ORIGINS` estiver vazio, todas as origens são permitidas
+- Avisos são logados quando origem não permitida tenta acessar
+
+#### Produção
+- **Obrigatório:** `CORS_ALLOWED_ORIGINS` deve estar configurado
+- **Bloqueio:** Sem configuração, todas as requisições CORS são bloqueadas
+
+### Exemplo de Configuração
+
+```env
+# Desenvolvimento local
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+
+# Staging
+CORS_ALLOWED_ORIGINS=https://staging.seudominio.com
+
+# Produção
+CORS_ALLOWED_ORIGINS=https://seudominio.com,https://www.seudominio.com
+```
+
+### Respostas de Erro
+
+Quando uma origem não permitida tenta acessar:
+
+**Status:** `403 Forbidden`
+
+**Body:**
+```json
+{
+  "message": "CORS: Origem não permitida."
+}
+```
+
+### Arquivos de Configuração
+
+- **Middleware:** `app/Http/Middleware/ValidateOrigin.php`
+- **Config:** `config/cors.php`
+- **Bootstrap:** `bootstrap/app.php` (registro do middleware)
 
 ## 💰 Regras de Negócio
 
@@ -410,7 +659,30 @@ O projeto utiliza o **Laravel Telescope** para debug e monitoramento durante o d
 
 O Telescope fornece informações sobre requisições HTTP, queries, jobs, exceções, logs e muito mais.
 
-⚠️ **Nota:** Configurado para funcionar apenas em ambiente de desenvolvimento. Acesso restrito via `app/Policies/TelescopePolicy.php`.
+### ⚡ Otimizações de Performance
+
+O Telescope está **desabilitado por padrão** para melhorar a performance da aplicação. Os watchers mais pesados foram desabilitados:
+
+- ✅ **Habilitados por padrão**: Exception, Job, Schedule, Log (apenas errors)
+- ❌ **Desabilitados por padrão**: Request, Query, Cache, Model, Event, View
+
+**Para habilitar quando necessário para debug:**
+
+```env
+# No arquivo .env
+TELESCOPE_ENABLED=true
+
+# Ou habilitar watchers específicos
+TELESCOPE_REQUEST_WATCHER=true
+TELESCOPE_QUERY_WATCHER=true
+```
+
+**Notas importantes:**
+
+- ⚠️ Habilitar o Telescope impacta a performance (grava dados no banco a cada requisição)
+- ⚠️ Configure apenas em ambiente de desenvolvimento (`local` ou `development`)
+- ⚠️ O filtro do Telescope está configurado para registrar apenas erros e falhas quando desabilitado
+- ⚠️ Acesso restrito via `app/Policies/TelescopePolicy.php`
 
 ## 📝 Scripts Disponíveis
 

@@ -287,9 +287,27 @@ O layout é totalmente responsivo:
 
 ## 🔌 Integração com API
 
-O frontend se comunica com a API backend através do endpoint:
+O frontend se comunica com a API backend através dos endpoints:
 
 - **POST** `/api/checkout/calculate`: Calcula o valor total do checkout com descontos/juros
+
+### Retry Logic
+
+O frontend implementa **retry automático** com exponential backoff para requisições falhadas:
+
+- **Máximo de tentativas**: 3 (total de 4 requisições)
+- **Delay inicial**: 1 segundo
+- **Delay máximo**: 5 segundos
+- **Backoff**: Delay dobra a cada tentativa (1s → 2s → 4s)
+
+**Erros que acionam retry:**
+- Erros de rede (sem resposta do servidor)
+- Erros 429 (Too Many Requests - rate limiting)
+- Erros 500-504 (erros de servidor)
+- Erros 408 (Request Timeout)
+
+**Implementação:**
+As requisições usam `postWithRetry()` de `src/utils/api.js`, que automaticamente tenta novamente em caso de falha retryable.
 
 ### Formato da Requisição
 

@@ -12,8 +12,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Permitir CORS para requisições do frontend
+        // Validar origem antes do CORS (executado primeiro)
         $middleware->api(prepend: [
+            \App\Http\Middleware\ValidateOrigin::class,
             \Illuminate\Http\Middleware\HandleCors::class,
         ]);
     })

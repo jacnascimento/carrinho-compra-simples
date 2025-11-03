@@ -21,11 +21,21 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
         $isLocal = $this->app->environment('local');
 
         Telescope::filter(function (IncomingEntry $entry) use ($isLocal) {
-            return $isLocal ||
-                   $entry->isReportableException() ||
+            // Em ambiente local, registrar apenas erros e falhas
+            // Para debug completo, use TELESCOPE_ENABLED=true no .env
+            if (!$isLocal) {
+                return $entry->isReportableException() ||
+                       $entry->isFailedRequest() ||
+                       $entry->isFailedJob() ||
+                       $entry->isScheduledTask() ||
+                       $entry->hasMonitoredTag();
+            }
+            
+            // Em local, registrar apenas exceções, falhas e jobs falhos
+            // Isso reduz significativamente o volume de dados
+            return $entry->isReportableException() ||
                    $entry->isFailedRequest() ||
                    $entry->isFailedJob() ||
-                   $entry->isScheduledTask() ||
                    $entry->hasMonitoredTag();
         });
     }

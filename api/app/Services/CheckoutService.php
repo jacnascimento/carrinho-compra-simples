@@ -37,12 +37,13 @@ class CheckoutService
 
     private function normalizeData(array $data): array
     {
+        // Dados já vêm sanitizados do Request, apenas normalizamos estrutura
         $normalizedProducts = [];
         foreach ($data['produtos'] as $produto) {
             $normalizedProducts[] = [
                 'nome' => $produto['nome'],
-                'valor' => $produto['valor'],
-                'quantidade' => $produto['quantidade'],
+                'valor' => (float) $produto['valor'],
+                'quantidade' => (int) $produto['quantidade'],
             ];
         }
 
@@ -51,7 +52,7 @@ class CheckoutService
         return [
             'products' => $normalizedProducts,
             'payment_method' => $paymentMethod->toInternalValue(),
-            'installments' => $data['parcelas'],
+            'installments' => (int) $data['parcelas'],
         ];
     }
 

@@ -16,7 +16,7 @@ return [
     |
     */
 
-    'enabled' => env('TELESCOPE_ENABLED', true),
+    'enabled' => env('TELESCOPE_ENABLED', false), // Desabilitado por padrão para melhor performance
 
     /*
     |--------------------------------------------------------------------------
@@ -117,6 +117,8 @@ return [
         'nova-api*',
         'pulse*',
         '_boost*',
+        'up', // Health check endpoint
+        'telescope*', // Próprias rotas do Telescope
     ],
 
     'ignore_commands' => [
@@ -138,7 +140,7 @@ return [
         Watchers\BatchWatcher::class => env('TELESCOPE_BATCH_WATCHER', true),
 
         Watchers\CacheWatcher::class => [
-            'enabled' => env('TELESCOPE_CACHE_WATCHER', true),
+            'enabled' => env('TELESCOPE_CACHE_WATCHER', false), // Desabilitado por padrão
             'hidden' => [],
             'ignore' => [],
         ],
@@ -159,7 +161,7 @@ return [
         ],
 
         Watchers\EventWatcher::class => [
-            'enabled' => env('TELESCOPE_EVENT_WATCHER', true),
+            'enabled' => env('TELESCOPE_EVENT_WATCHER', false), // Desabilitado por padrão
             'ignore' => [],
         ],
 
@@ -182,7 +184,7 @@ return [
         Watchers\MailWatcher::class => env('TELESCOPE_MAIL_WATCHER', true),
 
         Watchers\ModelWatcher::class => [
-            'enabled' => env('TELESCOPE_MODEL_WATCHER', true),
+            'enabled' => env('TELESCOPE_MODEL_WATCHER', false), // Desabilitado por padrão
             'events' => ['eloquent.*'],
             'hydrations' => true,
         ],
@@ -190,22 +192,22 @@ return [
         Watchers\NotificationWatcher::class => env('TELESCOPE_NOTIFICATION_WATCHER', true),
 
         Watchers\QueryWatcher::class => [
-            'enabled' => env('TELESCOPE_QUERY_WATCHER', true),
+            'enabled' => env('TELESCOPE_QUERY_WATCHER', false), // Desabilitado por padrão
             'ignore_packages' => true,
             'ignore_paths' => [],
-            'slow' => 100,
+            'slow' => 200, // Apenas queries muito lentas (>200ms)
         ],
 
         Watchers\RedisWatcher::class => env('TELESCOPE_REDIS_WATCHER', true),
 
         Watchers\RequestWatcher::class => [
-            'enabled' => env('TELESCOPE_REQUEST_WATCHER', true),
-            'size_limit' => env('TELESCOPE_RESPONSE_SIZE_LIMIT', 64),
-            'ignore_http_methods' => [],
-            'ignore_status_codes' => [],
+            'enabled' => env('TELESCOPE_REQUEST_WATCHER', false), // Desabilitado por padrão
+            'size_limit' => env('TELESCOPE_RESPONSE_SIZE_LIMIT', 32), // Reduzido para 32KB
+            'ignore_http_methods' => ['OPTIONS'], // Ignorar preflight CORS
+            'ignore_status_codes' => [200, 201, 204], // Ignorar respostas de sucesso
         ],
 
         Watchers\ScheduleWatcher::class => env('TELESCOPE_SCHEDULE_WATCHER', true),
-        Watchers\ViewWatcher::class => env('TELESCOPE_VIEW_WATCHER', true),
+        Watchers\ViewWatcher::class => env('TELESCOPE_VIEW_WATCHER', false), // Desabilitado por padrão
     ],
 ];

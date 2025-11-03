@@ -121,6 +121,7 @@
 <script setup>
 import { ref, computed, nextTick } from 'vue'
 import CartSidebar from '../components/CartSidebar.vue'
+import { postWithRetry } from '../utils/api.js'
 
 // Props do tema
 const props = defineProps({
@@ -223,6 +224,8 @@ const calculateTotal = async (auto = false) => {
     return
   }
 
+  // Limpar valor antigo e mostrar loading imediatamente
+  calculatedTotal.value = null
   isLoading.value = true
 
   try {
@@ -237,14 +240,12 @@ const calculateTotal = async (auto = false) => {
       parcelas: installments.value
     }
 
-    // Chamar endpoint de checkout
-    const response = await fetch('/api/checkout/calculate', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify(payload)
+    // Chamar endpoint de checkout com retry automático
+    const response = await postWithRetry('/api/checkout/calculate', payload, {}, {
+      maxRetries: 3,
+      initialDelay: 1000, // 1 segundo
+      maxDelay: 5000, // máximo 5 segundos
+      backoffMultiplier: 2 // dobra o delay a cada tentativa
     })
 
     const data = await response.json()
