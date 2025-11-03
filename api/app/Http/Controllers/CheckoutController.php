@@ -34,6 +34,8 @@ class CheckoutController extends Controller
                 'valor_total' => null,
                 'error' => 'Erro ao calcular valor total',
             ], 500);
+            
+            \Log::error('Erro ao calcular valor total: ' . $e->getMessage());
         }
     }
 }

@@ -402,6 +402,16 @@ DB_USERNAME=root
 DB_PASSWORD=
 ```
 
+## 🔭 Laravel Telescope
+
+O projeto utiliza o **Laravel Telescope** para debug e monitoramento durante o desenvolvimento.
+
+**Acesso:** `http://localhost:8000/telescope`
+
+O Telescope fornece informações sobre requisições HTTP, queries, jobs, exceções, logs e muito mais.
+
+⚠️ **Nota:** Configurado para funcionar apenas em ambiente de desenvolvimento. Acesso restrito via `app/Policies/TelescopePolicy.php`.
+
 ## 📝 Scripts Disponíveis
 
 ```bash
@@ -418,6 +428,9 @@ php artisan migrate
 php artisan cache:clear
 php artisan config:clear
 php artisan route:clear
+
+# Limpar entradas antigas do Telescope
+php artisan telescope:prune
 ```
 
 ## 🤝 Integração com Frontend
